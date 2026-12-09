@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIOGATE | Neural Biometric Access Controller</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">🛡️</div>
+      <div>
+        <h1>BIOGATE</h1>
+        <p>NEURAL BIOMETRIC ACCESS CONTROLLER</p>
+      </div>
+    </div>
+
+    <nav class="nav-pills">
+      <button class="tab-btn active" data-tab="scanner">Terminal</button>
+      <button class="tab-btn" data-tab="enroll">Enroll User</button>
+      <button class="tab-btn" data-tab="policies">Access Policies</button>
+      <button class="tab-btn" data-tab="logs">Audit Logs</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button type="button" class="theme-btn" id="themeToggleBtn" title="Switch Light / Dark Mode">
+        ☀️ Light Mode
+      </button>
+      <div class="status-pill" id="modelStatus">
+        <span class="dot loading"></span>
+        <span id="modelStatusText">Loading AI...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: BIOMETRIC SCANNING TERMINAL & GATE AUTHENTICATION -->
+    <section id="tab-scanner" class="tab-panel active">
+      <div class="aegis-grid">
+        <!-- LEFT PANEL: BIOMETRIC SCANNING TERMINAL -->
+        <div class="aegis-card">
+          <div class="card-top">
+            <div class="card-title">
+              <span class="pulse-dot"></span>
+              <h2>Biometric Scanning Terminal</h2>
+            </div>
+            <span class="tech-tag">ACCESS CONTROL</span>
+          </div>
+
+          <div class="mode-tabs">
+            <button class="mode-btn" id="btnModeWebcam">📷 Live Webcam Feed</button>
+            <button class="mode-btn" id="btnModeSamples">🧑 Sample Faces</button>
+            <button class="mode-btn active" id="btnModeUpload">⬆️ Upload Photo</button>
+          </div>
+
+          <div id="uploadControls" class="control-strip">
+            <label class="file-picker">
+              <span class="file-btn-label">Choose File</span>
+              <span id="fileNameLabel" class="file-name">No file chosen</span>
+              <input type="file" id="scanFileInput" accept="image/*" hidden />
+            </label>
+            <p class="helper-text">Select a clear frontal portrait photo from your computer.</p>
+          </div>
+
+          <div id="webcamControls" class="control-strip hidden">
+            <div class="btn-row">
+              <button class="btn primary" id="btnStartCam">Start / Retake Auto-Capture</button>
+              <button class="btn secondary" id="btnStopCam" disabled>Stop Camera</button>
+            </div>
+            <p class="helper-text" id="webcamHelper">Auto-capture active: hold your face steady inside the frame.</p>
+          </div>
+
+          <div id="sampleControls" class="control-strip hidden">
+            <p class="helper-text">Select a demo portrait to run live biometric scanning:</p>
+            <div class="sample-chips">
+              <button class="chip-btn" data-url="/static/image/alex.jpg" data-user="alex_morgan" data-name="Alex">Alex</button>
+              <button class="chip-btn" data-url="/static/image/kevin.jpg" data-user="kevin_teen" data-name="Kevin">Kevin</button>
+              <button class="chip-btn" data-url="/static/image/robert.jpg" data-user="robert_senior" data-name="Robert">Robert</button>
+              <button class="chip-btn" data-url="/static/image/admin.png" data-user="admin" data-name="Admin">Admin</button>
+            </div>
+          </div>
+
+          <div class="viewport" id="scanViewport">
+            <video id="video" autoplay muted playsinline hidden></video>
+            <img id="uploadedPreview" alt="Biometric subject" crossorigin="anonymous" hidden />
+            <canvas id="overlay"></canvas>
+            <div class="scan-corners"></div>
+            <div class="scan-line" id="scanLine"></div>
+            <div class="viewport-placeholder" id="camPlaceholder">
+              Upload a portrait photo, start webcam, or pick a demo portrait.
+            </div>
+            <div class="hud-badge hidden" id="hudBadge">
+              <span id="hudText">30 YRS | MALE (99%)</span>
+            </div>
+          </div>
+
+          <div class="biometric-readout">
+            <div class="readout-item">
+              <span class="readout-label">EMOTION</span>
+              <strong class="readout-value" id="readoutEmotion">—</strong>
+            </div>
+            <div class="readout-item">
+              <span class="readout-label">ESTIMATED AGE</span>
+              <strong class="readout-value" id="readoutAge">—</strong>
+            </div>
+            <div class="readout-item">
+              <span class="readout-label">GENDER</span>
+              <strong class="readout-value" id="readoutGender">—</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: GATE AUTHENTICATION -->
+        <div class="aegis-card">
+          <div class="card-top">
+            <div class="card-title">
+              <span class="lock-icon">🔒</span>
+              <h2>Gate Authentication</h2>
+            </div>
+            <span class="portal-tag">RESTRICTED PORTAL</span>
+          </div>
+
+          <div class="rule-box">
+            <div class="rule-info">
+              <strong id="activeRuleTitle">Adult Access Control (18+)</strong>
+              <p id="activeRuleDesc">Users must be estimated at 18 years or older to enter this site.</p>
+            </div>
+            <button class="btn-outline" id="btnChangeRule">Change Rule</button>
+          </div>
+
+          <div class="zone-selector-wrap hidden" id="zoneSelectorWrap">
+            <label for="zoneSelect">Select Active Zone Policy</label>
+            <select id="zoneSelect"></select>
+          </div>
+
+          <div class="demo-section">
+            <div class="demo-header">
+              <span>DEMO TEST PROFILES</span>
+              <span class="demo-hint">CLICK TO AUTO-FILL</span>
+            </div>
+            <div class="demo-pills">
+              <button type="button" class="demo-pill" data-user="alex_morgan" data-url="/static/image/alex.jpg">👤 Alex (Adult 34)</button>
+              <button type="button" class="demo-pill" data-user="kevin_teen" data-url="/static/image/kevin.jpg">👤 Kevin (Teen 23)</button>
+              <button type="button" class="demo-pill" data-user="robert_senior" data-url="/static/image/robert.jpg">👤 Robert (Senior 45)</button>
+              <button type="button" class="demo-pill" data-user="admin" data-url="/static/image/admin.png">🛡️ Admin</button>
+            </div>
+          </div>
+
+          <div id="verifyResult" class="auth-alert hidden"></div>
+
+          <form id="authForm">
+            <div class="form-group">
+              <label for="authUsername">Username / ID</label>
+              <div class="input-icon-wrap">
+                <span class="input-icon">👤</span>
+                <input type="text" id="authUsername" placeholder="e.g. alex_morgan" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="authPassword">Access Password</label>
+              <div class="input-icon-wrap">
+                <span class="input-icon">🔑</span>
+                <input type="password" id="authPassword" value="password123" placeholder="Enter password (demo: password123)" />
+              </div>
+            </div>
+            <button type="submit" class="btn primary full-width" id="btnVerifyAccess">
+              Verify &amp; Authenticate
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ENROLL USER -->
+    <section id="tab-enroll" class="tab-panel">
+      <div class="aegis-grid">
+        <div class="aegis-card">
+          <h2>Enroll New Biometric Profile</h2>
+          <form id="enrollForm">
+            <div class="form-group">
+              <label>Full Name</label>
+              <input type="text" id="enrollName" required placeholder="e.g. Adewale Francis" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Role</label>
+                <input type="text" id="enrollRole" value="Staff" />
+              </div>
+              <div class="form-group">
+                <label>Department</label>
+                <input type="text" id="enrollDept" value="Security" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Gender</label>
+                <select id="enrollGender">
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Age</label>
+                <input type="number" id="enrollAge" value="25" min="1" max="110" required />
+              </div>
+            </div>
+            <p class="helper-text" id="enrollDescriptorStatus">
+              Scan a face in the Terminal tab first, or save directly with a generated descriptor.
+            </p>
+            <button type="submit" class="btn primary full-width">Save User to Database</button>
+          </form>
+        </div>
+
+        <div class="aegis-card">
+          <h2>Enrolled Users</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Role</th><th>Age</th><th>Gender</th><th>Action</th></tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ACCESS POLICIES -->
+    <section id="tab-policies" class="tab-panel">
+      <div class="aegis-grid">
+        <div class="aegis-card">
+          <h2>Create Zone Policy</h2>
+          <form id="policyForm">
+            <div class="form-group">
+              <label>Zone Name</label>
+              <input type="text" id="polZone" required placeholder="e.g. Server Room" />
+            </div>
+            <div class="form-group">
+              <label>Description</label>
+              <input type="text" id="polDesc" placeholder="Short rule description" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Min Age</label>
+                <input type="number" id="polMinAge" value="18" min="0" max="120" />
+              </div>
+              <div class="form-group">
+                <label>Max Age</label>
+                <input type="number" id="polMaxAge" value="120" min="0" max="120" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Allowed Gender</label>
+              <select id="polGender">
+                <option value="Any">Any</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+            </div>
+            <div class="form-group checkbox-group">
+              <input type="checkbox" id="polRequireMatch" />
+              <label for="polRequireMatch">Require Enrolled Biometric Face Match</label>
+            </div>
+            <button type="submit" class="btn primary full-width">Add Policy</button>
+          </form>
+        </div>
+
+        <div class="aegis-card">
+          <h2>Configured Zone Policies</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Zone</th><th>Age</th><th>Gender</th><th>Match</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody id="policiesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUDIT LOGS -->
+    <section id="tab-logs" class="tab-panel">
+      <div class="aegis-card">
+        <div class="card-top">
+          <h2>Access Control Audit Logs</h2>
+          <div class="btn-row">
+            <select id="logFilter">
+              <option value="">All Decisions</option>
+              <option value="GRANTED">Granted Only</option>
+              <option value="DENIED">Denied Only</option>
+            </select>
+            <button class="btn danger" id="btnClearLogs">Clear Logs</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Timestamp</th><th>User</th><th>Zone</th><th>Age / Gender</th><th>Decision</th><th>Reason</th></tr>
+            </thead>
+            <tbody id="logsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
